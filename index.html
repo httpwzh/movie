@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>公版影院</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; background: #111; color: #eee; }
+  header { position: sticky; top: 0; background: #1b1b1b; padding: 12px 20px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; z-index: 5; }
+  h1 { margin: 0 16px 0 0; font-size: 20px; color: #e50914; }
+  input, select, button { padding: 8px 12px; border-radius: 6px; border: 1px solid #333; background: #222; color: #eee; font-size: 14px; }
+  input { flex: 1; min-width: 180px; }
+  button { cursor: pointer; background: #e50914; border: none; }
+  main { padding: 20px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px; }
+  .card { cursor: pointer; background: #1b1b1b; border-radius: 8px; overflow: hidden; transition: transform .15s; }
+  .card:hover { transform: scale(1.04); }
+  .card img { width: 100%; aspect-ratio: 2/3; object-fit: cover; background: #333; display: block; }
+  .card div { padding: 8px; font-size: 13px; }
+  .card small { color: #999; }
+  #more { display: block; margin: 24px auto; }
+  #status { text-align: center; color: #999; }
+  #modal { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: none; align-items: center; justify-content: center; z-index: 10; }
+  #modal.open { display: flex; }
+  .box { width: min(960px, 94vw); background: #1b1b1b; border-radius: 10px; overflow: hidden; }
+  .box iframe { width: 100%; aspect-ratio: 16/9; border: 0; background: #000; display: block; }
+  .info { padding: 14px 18px; max-height: 30vh; overflow: auto; }
+  .info h2 { margin: 0 0 8px; font-size: 18px; }
+  .info p { color: #bbb; font-size: 14px; line-height: 1.5; }
+  .close { float: right; }
+  footer { text-align: center; color: #666; font-size: 12px; padding: 20px; }
+  footer a { color: #888; }
+</style>
+</head>
+<body>
+<header>
+  <h1>公版影院</h1>
+  <button id="tabMovie">电影/剧集</button>
+  <button id="tabTv" style="background:#333">电视直播</button>
+  <span id="movieBar" style="display:contents">
+  <select id="cat">
+    <optgroup label="精选">
+    <option value="favs">★ 我的收藏</option>
+    <option value="history">⏱ 观看记录</option>
+    <option value="blender">Blender 开源电影</option>
+    <option value="nasa">NASA 太空视频</option>
+    </optgroup>
+    <optgroup label="Internet Archive">
+    <option value="feature_films">经典电影</option>
+    <option value="classic_tv">经典电视剧</option>
+    <option value="animationandcartoons">动画</option>
+    <option value="classic_tv_1950s">50年代电视剧</option>
+    <option value="Film_Noir">黑色电影</option>
+    <option value="Comedy_Films">喜剧片</option>
+    <option value="SciFi_Horror">科幻/恐怖</option>
+    <option value="silent_films">默片</option>
+    <option value="short_films">短片</option>
+    <option value="prelinger">纪录/历史影像</option>
+    <option value="moviesandfilms">全部影视（11万+）</option>
+    <option value="sports">体育</option>
+    <option value="artsandmusicvideos">音乐/艺术</option>
+    <option value="computersandtechvideos">科技/教育</option>
+    <option value="gamevideos">游戏视频</option>
+    <option value="newsandpublicaffairs">新闻/公共事务</option>
+    </optgroup>
+  </select>
+  <select id="sort">
+    <option value="downloads desc">最热门</option>
+    <option value="year desc">最新年份</option>
+    <option value="year asc">最早年份</option>
+  </select>
+  <input id="q" placeholder="搜索片名（英文效果更好）">
+  <button id="go">搜索</button>
+  </span>
+  <span id="tvBar" style="display:none">
+  <select id="tvSrc">
+    <option value="official">国内电视台官网（跳转观看，无需代理）</option>
+    <option value="https://iptv-org.github.io/iptv/countries/cn.m3u">中国大陆</option>
+    <option value="https://iptv-org.github.io/iptv/countries/hk.m3u">香港</option>
+    <option value="https://iptv-org.github.io/iptv/countries/tw.m3u">台湾</option>
+    <option value="https://iptv-org.github.io/iptv/languages/zho.m3u">全部中文频道</option>
+    <option value="https://iptv-org.github.io/iptv/countries/jp.m3u">日本</option>
+    <option value="https://iptv-org.github.io/iptv/countries/kr.m3u">韩国</option>
+    <option value="https://iptv-org.github.io/iptv/countries/us.m3u">美国</option>
+    <option value="https://iptv-org.github.io/iptv/countries/uk.m3u">英国</option>
+    <option value="https://iptv-org.github.io/iptv/categories/news.m3u">新闻（全球）</option>
+    <option value="https://iptv-org.github.io/iptv/categories/documentary.m3u">纪录片（全球）</option>
+    <option value="https://iptv-org.github.io/iptv/categories/movies.m3u">电影频道（全球）</option>
+    <option value="https://iptv-org.github.io/iptv/categories/sports.m3u">体育（全球）</option>
+    <option value="https://iptv-org.github.io/iptv/categories/music.m3u">音乐（全球）</option>
+    <option value="https://iptv-org.github.io/iptv/categories/kids.m3u">少儿（全球）</option>
+    <option value="https://iptv-org.github.io/iptv/categories/education.m3u">教育（全球）</option>
+    <option value="https://iptv-org.github.io/iptv/categories/animation.m3u">动画（全球）</option>
+    <option value="https://iptv-org.github.io/iptv/categories/entertainment.m3u">综艺娱乐（全球）</option>
+    <option value="custom">自定义 M3U 地址…</option>
+  </select>
+  <input id="tvQ" placeholder="筛选频道名">
+  <label style="font-size:13px;color:#aaa"><input type="checkbox" id="hideBad" style="min-width:0;flex:none"> 隐藏失效频道</label>
+  </span>
+</header>
+<main>
+  <div id="tvView" style="display:none">
+    <video id="tvPlayer" controls autoplay style="width:100%;max-height:60vh;background:#000;display:none"></video>
+    <p id="tvNow" style="color:#aaa"></p>
+    <div class="grid" id="tvGrid"></div>
+    <p id="tvStatus" style="text-align:center;color:#999"></p>
+  </div>
+  <div id="movieView">
+  <div class="grid" id="grid"></div>
+  <p id="status"></p>
+  <button id="more" hidden>加载更多</button>
+  </div>
+</main>
+<div id="modal">
+  <div class="box">
+    <iframe id="player" allowfullscreen allow="autoplay; fullscreen"></iframe>
+    <video id="mp4" controls autoplay style="width:100%;aspect-ratio:16/9;background:#000;display:none"></video>
+    <div class="info">
+      <button class="close" id="close">关闭</button>
+      <button class="close" id="fav" style="margin-right:8px;background:#333">☆ 收藏</button>
+      <h2 id="title"></h2>
+      <p id="desc"></p>
+    </div>
+  </div>
+</div>
+<footer>影片来自 <a href="https://archive.org" target="_blank">Internet Archive</a>（公版/免费授权）；直播频道列表来自 <a href="https://github.com/iptv-org/iptv" target="_blank">iptv-org</a>，收录的是公开可访问的直播流，部分频道可能失效。</footer>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.bootcdn.net/ajax/libs/hls.js/1.5.13/hls.min.js';document.head.appendChild(s)"></script>
+<script>
+const $ = id => document.getElementById(id);
+let page = 1;
+
+function strip(html) {
+  const d = document.createElement('div');
+  d.innerHTML = Array.isArray(html) ? html.join(' ') : (html || '');
+  return d.textContent.trim();
+}
+
+async function load(reset) {
+  if (reset) { page = 1; $('grid').innerHTML = ''; }
+  const cat = $('cat').value;
+  if (cat === 'favs' || cat === 'history') return loadLocal(cat);
+  if (cat === 'blender') return loadBlender();
+  if (cat === 'nasa') return loadNasa(reset);
+  $('status').textContent = '加载中…';
+  $('more').hidden = true;
+  let q = `collection:(${$('cat').value}) AND mediatype:(movies)`;
+  const kw = $('q').value.trim().replace(/[()":]/g, ' ');
+  if (kw) q += ` AND title:(${kw})`;
+  const url = 'https://archive.org/advancedsearch.php?' + new URLSearchParams({
+    q, 'fl[]': 'identifier,title,year,description',
+    'sort[]': $('sort').value, rows: 30, page, output: 'json'
+  });
+  try {
+    const data = await (await fetch(url, { signal: AbortSignal.timeout(15000) })).json();
+    const docs = data.response.docs;
+    for (const d of docs) addCard(d);
+    const total = data.response.numFound;
+    $('status').textContent = total ? `共 ${total} 部` : '没有找到结果';
+    $('more').hidden = page * 30 >= total;
+    page++;
+  } catch (e) {
+    $('status').textContent = '无法连接 archive.org。国内网络通常需要开启代理/VPN（并让浏览器走代理）后刷新页面。';
+  }
+}
+
+function addCard(d) {
+  const el = document.createElement('div');
+  el.className = 'card';
+  el.innerHTML = `<img loading="lazy" alt=""><div><b></b><br><small></small></div>`;
+  el.querySelector('img').src = d.thumb || `https://archive.org/services/img/${encodeURIComponent(d.identifier)}`;
+  el.querySelector('b').textContent = d.title;
+  el.querySelector('small').textContent = d.year || '';
+  el.onclick = () => play(d);
+  $('grid').appendChild(el);
+}
+
+const BLENDER = [
+  ['BigBuckBunny_124', '大雄兔 Big Buck Bunny', 2008],
+  ['ElephantsDream', '大象之梦 Elephants Dream', 2006],
+  ['Sintel', '辛特尔 Sintel', 2010],
+  ['Tears-of-Steel', '钢铁之泪 Tears of Steel', 2012],
+  ['CaminandesLlamigos', 'Caminandes: Llamigos', 2016],
+  ['Caminandes1LlamaDrama', 'Caminandes: Llama Drama', 2013],
+  ['CosmosLaundromatFirstCycle', '宇宙洗衣店 Cosmos Laundromat', 2015],
+  ['agent327operationbarbershop', '特工327 Agent 327', 2017],
+  ['spring_blenderopenmovie', '春 Spring', 2019],
+  ['sprite-fright', '精灵惊魂 Sprite Fright', 2021],
+];
+
+function loadBlender() {
+  BLENDER.forEach(([identifier, title, year]) =>
+    addCard({ identifier, title, year, description: 'Blender 基金会出品的开源电影，CC 授权，可自由观看和分享。' }));
+  $('status').textContent = `共 ${BLENDER.length} 部`;
+  $('more').hidden = true;
+}
+
+async function loadNasa(reset) {
+  $('status').textContent = '加载中…';
+  $('more').hidden = true;
+  const kw = $('q').value.trim() || 'space';
+  const url = 'https://images-api.nasa.gov/search?' + new URLSearchParams({ q: kw, media_type: 'video', page });
+  try {
+    const data = await (await fetch(url, { signal: AbortSignal.timeout(15000) })).json();
+    const items = data.collection.items;
+    for (const it of items) {
+      const m = it.data[0];
+      const base = `https://images-assets.nasa.gov/video/${encodeURIComponent(m.nasa_id)}/${encodeURIComponent(m.nasa_id)}`;
+      addCard({
+        title: m.title, year: (m.date_created || '').slice(0, 4), description: m.description,
+        thumb: (it.links && it.links[0] && it.links[0].href.replace(/^http:/, 'https:')) || '',
+        video: base + '~medium.mp4'
+      });
+    }
+    const total = data.collection.metadata.total_hits;
+    $('status').textContent = total ? `共 ${total} 个（搜索词：${kw}）` : '没有找到结果';
+    $('more').hidden = page * 100 >= total || !items.length;
+    page++;
+  } catch (e) {
+    $('status').textContent = 'NASA 视频加载失败，请稍后重试。';
+  }
+}
+
+function play(d) {
+  current = d;
+  if (d.video) {
+    $('player').style.display = 'none';
+    $('mp4').style.display = 'block';
+    $('mp4').src = d.video;
+  } else {
+    $('mp4').style.display = 'none';
+    $('player').style.display = 'block';
+    $('player').src = `https://archive.org/embed/${encodeURIComponent(d.identifier)}`;
+  }
+  $('title').textContent = `${d.title}${d.year ? ' (' + d.year + ')' : ''}`;
+  $('desc').textContent = strip(d.description);
+  updateFavBtn();
+  $('modal').classList.add('open');
+  const h = store('history').filter(x => key(x) !== key(d));
+  h.unshift(slim(d));
+  save('history', h.slice(0, 100));
+}
+
+function closeModal() {
+  $('modal').classList.remove('open');
+  $('player').src = 'about:blank';
+  const v = $('mp4'); v.pause(); v.removeAttribute('src'); v.load();
+  if (['favs', 'history'].includes($('cat').value)) load(true);
+}
+
+// ---------- 收藏 / 观看记录（保存在浏览器本地） ----------
+let current = null;
+const key = d => d.identifier || d.video;
+const slim = d => ({ identifier: d.identifier, title: d.title, year: d.year, thumb: d.thumb, video: d.video,
+  description: strip(d.description).slice(0, 500) });
+function store(name) { try { return JSON.parse(localStorage[name] || '[]'); } catch { return []; } }
+function save(name, v) { localStorage[name] = JSON.stringify(v); }
+function isFav(d) { return store('favs').some(x => key(x) === key(d)); }
+function updateFavBtn() { $('fav').textContent = isFav(current) ? '★ 已收藏' : '☆ 收藏'; }
+$('fav').onclick = () => {
+  const f = store('favs');
+  save('favs', isFav(current) ? f.filter(x => key(x) !== key(current)) : [slim(current), ...f]);
+  updateFavBtn();
+};
+function loadLocal(name) {
+  const list = store(name);
+  const kw = $('q').value.trim().toLowerCase();
+  list.filter(d => !kw || (d.title || '').toLowerCase().includes(kw)).forEach(addCard);
+  $('status').textContent = list.length ? `共 ${list.length} 部` : (name === 'favs' ? '还没有收藏，打开影片后点“☆ 收藏”' : '还没有观看记录');
+  $('more').hidden = true;
+}
+
+$('close').onclick = closeModal;
+$('modal').onclick = e => { if (e.target.id === 'modal') closeModal(); };
+document.onkeydown = e => { if (e.key === 'Escape') closeModal(); };
+$('go').onclick = () => load(true);
+$('q').onkeydown = e => { if (e.key === 'Enter') load(true); };
+$('cat').onchange = $('sort').onchange = () => { localStorage.cat = $('cat').value; load(true); };
+$('more').onclick = () => load(false);
+if (localStorage.cat && [...$('cat').options].some(o => o.value === localStorage.cat)) $('cat').value = localStorage.cat;
+load(true);
+
+// ---------- 电视直播 ----------
+let channels = [], hls = null, tvLoaded = false;
+
+function setTab(tv) {
+  $('movieBar').style.display = tv ? 'none' : 'contents';
+  $('movieView').style.display = tv ? 'none' : 'block';
+  $('tvBar').style.display = tv ? 'contents' : 'none';
+  $('tvView').style.display = tv ? 'block' : 'none';
+  $('tabTv').style.background = tv ? '#e50914' : '#333';
+  $('tabMovie').style.background = tv ? '#333' : '#e50914';
+  if (tv && !tvLoaded) { tvLoaded = true; loadTv(); }
+  if (!tv) stopTv();
+}
+
+function parseM3u(text) {
+  const out = []; let cur = null;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line.startsWith('#EXTINF')) {
+      cur = {
+        name: line.slice(line.lastIndexOf(',') + 1).trim(),
+        logo: (line.match(/tvg-logo="([^"]*)"/) || [])[1] || '',
+        group: (line.match(/group-title="([^"]*)"/) || [])[1] || ''
+      };
+    } else if (cur && line && !line.startsWith('#')) {
+      cur.url = line; out.push(cur); cur = null;
+    }
+  }
+  return out;
+}
+
+async function loadTv() {
+  let src = $('tvSrc').value;
+  if (src === 'official') {
+    const cctv = [['cctv1','综合'],['cctv2','财经'],['cctv3','综艺'],['cctv4','中文国际'],['cctv5','体育'],['cctv5plus','体育赛事'],['cctv6','电影'],['cctv7','国防军事'],['cctv8','电视剧'],['cctvjilu','纪录'],['cctv10','科教'],['cctv11','戏曲'],['cctv12','社会与法'],['cctv13','新闻'],['cctvchild','少儿'],['cctv15','音乐'],['cctv16','奥林匹克'],['cctv17','农业农村']];
+    channels = cctv.map(([id, n]) => ({ name: `${id.toUpperCase().replace('PLUS','+').replace('JILU','-9').replace('CHILD','-14')} ${n}`, group: '央视网官方', link: `https://tv.cctv.com/live/${id}/` }));
+    channels.push(
+      { name: '央视频（全部央视/卫视）', group: '官方', link: 'https://www.yangshipin.cn/' },
+      { name: '芒果TV 湖南卫视', group: '官方', link: 'https://www.mgtv.com/live/' },
+      { name: '北京卫视', group: '官方', link: 'https://www.btime.com/btv/btvws_index' },
+      { name: '江苏卫视', group: '官方', link: 'https://www.jstv.com/' }
+    );
+    return renderTv();
+  }
+  if (src === 'custom') {
+    src = prompt('输入 M3U 播放列表地址', localStorage.customM3u || '');
+    if (!src) return;
+    localStorage.customM3u = src;
+  }
+  $('tvGrid').innerHTML = '';
+  $('tvStatus').textContent = '加载频道列表中…';
+  try {
+    const r = await fetch(src, { signal: AbortSignal.timeout(20000) });
+    channels = parseM3u(await r.text());
+    renderTv();
+  } catch (e) {
+    $('tvStatus').textContent = '频道列表加载失败（iptv-org 托管在 GitHub，国内可能需要代理）。';
+  }
+}
+
+function renderTv() {
+  const kw = $('tvQ').value.trim().toLowerCase();
+  const bad = new Set(store('badCh'));
+  const hide = $('hideBad').checked;
+  const list = channels.filter(c => (!kw || c.name.toLowerCase().includes(kw)) && !(hide && bad.has(c.url)));
+  $('tvGrid').innerHTML = '';
+  for (const c of list) {
+    const el = document.createElement('div');
+    el.className = 'card';
+    if (bad.has(c.url)) el.style.opacity = .35;
+    el.innerHTML = `<img alt="" style="aspect-ratio:16/9;object-fit:contain;padding:8px"><div><b></b><br><small></small></div>`;
+    const img = el.querySelector('img');
+    if (c.logo) img.src = c.logo;
+    img.onerror = () => { img.removeAttribute('src'); };
+    el.querySelector('b').textContent = c.name;
+    el.querySelector('small').textContent = c.group;
+    el.onclick = () => playTv(c);
+    $('tvGrid').appendChild(el);
+  }
+  $('tvStatus').textContent = list.length ? `共 ${list.length} 个频道（变灰的是之前播放失败的）` : '没有频道';
+}
+
+function markBad(c) {
+  const b = store('badCh');
+  if (!b.includes(c.url)) { b.push(c.url); save('badCh', b.slice(-2000)); }
+  $('tvNow').textContent = `${c.name}：该频道暂时无法播放，已标记，请换一个`;
+}
+function markGood(c) { save('badCh', store('badCh').filter(u => u !== c.url)); }
+
+function stopTv() {
+  if (hls) { hls.destroy(); hls = null; }
+  const v = $('tvPlayer'); v.pause(); v.removeAttribute('src'); v.load();
+}
+
+function playTv(c) {
+  if (c.link) { window.open(c.link, '_blank', 'noopener'); return; }
+  stopTv();
+  const v = $('tvPlayer');
+  v.style.display = 'block';
+  $('tvNow').textContent = `正在播放：${c.name}`;
+  if (v.canPlayType('application/vnd.apple.mpegurl')) {
+    v.src = c.url;
+  } else if (window.Hls && Hls.isSupported()) {
+    hls = new Hls();
+    hls.loadSource(c.url);
+    hls.attachMedia(v);
+    hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) markBad(c); });
+  } else {
+    v.src = c.url;
+  }
+  v.onerror = () => markBad(c);
+  v.onplaying = () => markGood(c);
+  clearTimeout(window.tvTimer);
+  window.tvTimer = setTimeout(() => { if (v.readyState < 2 && $('tvNow').textContent.startsWith('正在播放')) markBad(c); }, 20000);
+  v.play().catch(() => {});
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+$('tabMovie').onclick = () => { localStorage.tab = 'movie'; setTab(false); };
+$('tabTv').onclick = () => { localStorage.tab = 'tv'; setTab(true); };
+$('tvSrc').onchange = () => { localStorage.tvSrc = $('tvSrc').value; loadTv(); };
+$('tvQ').oninput = renderTv;
+$('hideBad').onchange = renderTv;
+if (localStorage.tvSrc && localStorage.tvSrc !== 'custom') $('tvSrc').value = localStorage.tvSrc;
+if (localStorage.tab === 'tv') setTab(true);
+</script>
+</body>
+</html>
