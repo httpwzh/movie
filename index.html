@@ -6,6 +6,7 @@
 <title>公版影院</title>
 <style>
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; font-family: system-ui, sans-serif; background: #111; color: #eee; }
   header { position: sticky; top: 0; background: #1b1b1b; padding: 12px 20px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; z-index: 5; }
   h1 { margin: 0 16px 0 0; font-size: 20px; color: #e50914; }
@@ -19,6 +20,16 @@
   .card img { width: 100%; aspect-ratio: 2/3; object-fit: cover; background: #333; display: block; }
   .card div { padding: 8px; font-size: 13px; }
   .card small { color: #999; }
+  .card:focus-visible, .source-card a:focus-visible { outline: 2px solid #ff737b; outline-offset: 3px; }
+  #grid.sources { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+  .source-card { background: #1b1b1b; border: 1px solid #333; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .source-card h2 { font-size: 18px; margin: 0; }
+  .source-card p { color: #bbb; font-size: 14px; line-height: 1.6; margin: 0; }
+  .source-card .badge { color: #f7c978; font-size: 12px; }
+  .source-card a { color: #ff838a; font-size: 14px; }
+  .source-card .source-open { margin-top: auto; padding-top: 8px; }
+  #sourceNote { color: #bbb; line-height: 1.7; margin: 0 0 20px; }
+  #playbackStatus { color: #f7c978; }
   #more { display: block; margin: 24px auto; }
   #status { text-align: center; color: #999; }
   #modal { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: none; align-items: center; justify-content: center; z-index: 10; }
@@ -41,9 +52,10 @@
   <span id="movieBar" style="display:contents">
   <select id="cat">
     <optgroup label="精选">
+    <option value="sources">新片 / 官网片源</option>
     <option value="favs">★ 我的收藏</option>
     <option value="history">⏱ 观看记录</option>
-    <option value="blender">Blender 开源电影</option>
+    <option value="blender">Blender 免费短片（含 2026 新作）</option>
     <option value="nasa">NASA 太空视频</option>
     </optgroup>
     <optgroup label="Internet Archive">
@@ -107,6 +119,7 @@
     <p id="tvStatus" style="text-align:center;color:#999"></p>
   </div>
   <div id="movieView">
+  <p id="sourceNote" hidden></p>
   <div class="grid" id="grid"></div>
   <p id="status"></p>
   <button id="more" hidden>加载更多</button>
@@ -115,20 +128,22 @@
 <div id="modal">
   <div class="box">
     <iframe id="player" allowfullscreen allow="autoplay; fullscreen"></iframe>
-    <video id="mp4" controls autoplay style="width:100%;aspect-ratio:16/9;background:#000;display:none"></video>
+    <video id="mp4" controls autoplay playsinline preload="metadata" style="width:100%;aspect-ratio:16/9;background:#000;display:none"></video>
     <div class="info">
       <button class="close" id="close">关闭</button>
       <button class="close" id="fav" style="margin-right:8px;background:#333">☆ 收藏</button>
       <h2 id="title"></h2>
+      <p id="playbackStatus" role="status" hidden></p>
       <p id="desc"></p>
     </div>
   </div>
 </div>
-<footer>影片来自 <a href="https://archive.org" target="_blank">Internet Archive</a>（公版/免费授权）；直播频道列表来自 <a href="https://github.com/iptv-org/iptv" target="_blank">iptv-org</a>，收录的是公开可访问的直播流，部分频道可能失效。</footer>
-<script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.bootcdn.net/ajax/libs/hls.js/1.5.13/hls.min.js';document.head.appendChild(s)"></script>
+<footer>影片与入口来自 <a href="https://studio.blender.org/films/" target="_blank" rel="noopener">Blender Studio</a>、NASA、<a href="https://archive.org" target="_blank" rel="noopener">Internet Archive</a> 及官方影视平台。观看条件与使用许可以各来源页为准。直播列表来自 <a href="https://github.com/iptv-org/iptv" target="_blank" rel="noopener">iptv-org</a>，部分频道可能失效。</footer>
+<script defer src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.bootcdn.net/ajax/libs/hls.js/1.5.13/hls.min.js';document.head.appendChild(s)"></script>
 <script>
 const $ = id => document.getElementById(id);
 let page = 1;
+let loadVersion = 0;
 
 function strip(html) {
   const d = document.createElement('div');
@@ -137,11 +152,19 @@ function strip(html) {
 }
 
 async function load(reset) {
+  const version = ++loadVersion;
   if (reset) { page = 1; $('grid').innerHTML = ''; }
   const cat = $('cat').value;
+  $('grid').classList.toggle('sources', cat === 'sources');
+  $('sourceNote').hidden = !['sources', 'blender'].includes(cat);
+  $('sort').disabled = ['sources', 'favs', 'history', 'nasa'].includes(cat);
+  $('sort').options[0].textContent = cat === 'blender' ? '新作优先' : '最热门';
+  $('q').placeholder = cat === 'sources' ? '筛选片源：电影、剧集、免费、平台名' : '搜索片名（Archive 英文效果更好）';
+  $('go').textContent = cat === 'sources' ? '筛选' : '搜索';
+  if (cat === 'sources') return loadSources();
   if (cat === 'favs' || cat === 'history') return loadLocal(cat);
   if (cat === 'blender') return loadBlender();
-  if (cat === 'nasa') return loadNasa(reset);
+  if (cat === 'nasa') return loadNasa(version);
   $('status').textContent = '加载中…';
   $('more').hidden = true;
   let q = `collection:(${$('cat').value}) AND mediatype:(movies)`;
@@ -152,7 +175,10 @@ async function load(reset) {
     'sort[]': $('sort').value, rows: 30, page, output: 'json'
   });
   try {
-    const data = await (await fetch(url, { signal: AbortSignal.timeout(15000) })).json();
+    const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    if (version !== loadVersion) return;
     const docs = data.response.docs;
     for (const d of docs) addCard(d);
     const total = data.response.numFound;
@@ -160,7 +186,8 @@ async function load(reset) {
     $('more').hidden = page * 30 >= total;
     page++;
   } catch (e) {
-    $('status').textContent = '无法连接 archive.org。国内网络通常需要开启代理/VPN（并让浏览器走代理）后刷新页面。';
+    if (version !== loadVersion) return;
+    $('status').textContent = '未能加载 Archive 片库。请重试，或切换“新片 / 官网片源”选择其他来源。';
   }
 }
 
@@ -170,9 +197,77 @@ function addCard(d) {
   el.innerHTML = `<img loading="lazy" alt=""><div><b></b><br><small></small></div>`;
   el.querySelector('img').src = d.thumb || `https://archive.org/services/img/${encodeURIComponent(d.identifier)}`;
   el.querySelector('b').textContent = d.title;
-  el.querySelector('small').textContent = d.year || '';
+  el.querySelector('small').textContent = [d.year, d.sourceLabel].filter(Boolean).join(' · ');
+  el.tabIndex = 0;
+  el.setAttribute('role', 'button');
+  el.setAttribute('aria-label', `播放 ${d.title}`);
+  el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); play(d); } };
   el.onclick = () => play(d);
   $('grid').appendChild(el);
+}
+
+// 入口及观看条件核验于 2026-12-13。片库会继续更新，具体收费以平台为准。
+const SOURCES = [
+  { title: '1905 电影网 · 高清影院', url: 'https://www.1905.com/vod/',
+    access: '部分免费 · 含会员内容 · 官网观看', tags: '中文 电影 免费',
+    note: '查找华语电影和电影频道片库。具体影片是否免费、是否需要登录，以播放页为准。' },
+  { title: '1905 电影网 · 最新上线', url: 'https://vip.1905.com/list/p1o1.shtml',
+    access: '含会员 / 付费内容 · 官网观看', tags: '中文 电影 新片',
+    note: '按平台最新上线顺序找电影，上线时间不等于上映年份。《海关战线》（2024）目前完整观看需要会员。',
+    pick: { title: '《海关战线》（2024）· 会员', url: 'https://vip.1905.com/play/1745901.shtml' } },
+  { title: '央视网 · 央视片库', url: 'https://tv.cctv.com/yxg/index.shtml',
+    access: '公开点播入口 · 官网观看', tags: '中文 电视剧 剧集 免费',
+    note: '从央视播出的电视剧中找近期剧集、全集和单集回看。' },
+  { title: 'CCTV-6 · 电影频道', url: 'https://tv.cctv.com/live/cctv6/',
+    access: '电视直播 · 按节目单观看', tags: '中文 电影 免费 直播',
+    note: '观看电影频道当前节目；新片、经典电影依节目单播出，不是任意影片点播。' },
+  { title: '哔哩哔哩 · 电影', url: 'https://www.bilibili.com/movie/',
+    access: '免费 / 大会员内容混合 · 官网观看', tags: '中文 电影 动画 新片',
+    note: '电影、动画长片和纪录电影。可查看《盒中之海》（2024），观看条件以页面为准。',
+    pick: { title: '《盒中之海》（2024）', url: 'https://www.bilibili.com/bangumi/play/ss48676' } },
+  { title: '哔哩哔哩 · 电视剧', url: 'https://www.bilibili.com/tv/',
+    access: '免费 / 大会员内容混合 · 官网观看', tags: '中文 电视剧 剧集 新剧',
+    note: '查找剧集、短剧和近期上架内容；部分剧集需要登录或大会员。' },
+  { title: '芒果 TV · 电视剧', url: 'https://www.mgtv.com/tv/',
+    access: '免费集数 / 会员内容混合 · 官网观看', tags: '中文 电视剧 剧集 新剧',
+    note: '近期国产剧和芒果独播剧，包括《国色芳华》（2025）。完整观看条件以剧集页为准。',
+    pick: { title: '《国色芳华》（2025）', url: 'https://www.mgtv.com/h/615428.html' } },
+  { title: '芒果 TV · 电影', url: 'https://www.mgtv.com/movie/',
+    access: '免费 / 会员内容混合 · 官网观看', tags: '中文 电影 新片',
+    note: '浏览新上线电影、华语片及分类片库，留意每部影片的会员标记。' },
+  { title: '爱奇艺 · 电视剧', url: 'https://www.iqiyi.com/dianshiju/',
+    access: '免费集数 / VIP 内容混合 · 官网观看', tags: '中文 电视剧 剧集 新剧',
+    note: '查看平台更新中的剧集；新剧常有会员集数，具体以播放页为准。' },
+  { title: 'Blender · B站官方账号', url: 'https://space.bilibili.com/3546814074587443',
+    access: '官方账号 · 官网观看', tags: '动画 短片 制作花絮 中文',
+    note: 'Blender 官网列出的 B站账号，可查找官方动画、制作花絮和中文内容。片目与海外官网可能不同。' }
+];
+
+function externalLink(label, url) {
+  const a = document.createElement('a');
+  a.textContent = label; a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  return a;
+}
+
+function loadSources() {
+  $('sourceNote').textContent = '想看较新的中文电影、剧集，从这些持续更新的官方片库开始。点击入口在官网观看；免费集数、会员要求与地区限制以影片页为准。想在本站播放，可切换“Blender 免费短片”，含 2026 年新作。入口核验：2026-12-13。';
+  const kw = $('q').value.trim().toLowerCase();
+  const list = SOURCES.filter(s => [s.title, s.access, s.tags, s.note].join(' ').toLowerCase().includes(kw));
+  for (const s of list) {
+    const el = document.createElement('article');
+    el.className = 'source-card';
+    el.innerHTML = '<h2></h2><span class="badge"></span><p></p>';
+    el.querySelector('h2').textContent = s.title;
+    el.querySelector('.badge').textContent = s.access;
+    el.querySelector('p').textContent = s.note;
+    if (s.pick) el.appendChild(externalLink(s.pick.title, s.pick.url));
+    const link = externalLink('打开官方入口 ↗', s.url);
+    link.className = 'source-open';
+    el.appendChild(link);
+    $('grid').appendChild(el);
+  }
+  $('status').textContent = list.length ? `显示 ${list.length} / ${SOURCES.length} 个官方入口` : '没有匹配的片源，请换个关键词；这里筛选平台，不是全网搜片。';
+  $('more').hidden = true;
 }
 
 const BLENDER = [
@@ -188,20 +283,49 @@ const BLENDER = [
   ['sprite-fright', '精灵惊魂 Sprite Fright', 2021],
 ];
 
+const BLENDER_DIRECT = [
+  { identifier: 'blender-singularity-2026', title: 'Singularity · 宇宙冒险', year: 2026,
+    video: 'https://video.blender.org/object-storage/web_videos/f91fd74e-a81f-48ec-b92b-c9504ac46e31-1080.mp4',
+    thumb: 'https://video.blender.org/lazy-static/thumbnails/54d3fc9c-96ba-4108-bb2f-ba27f5c71ae9.jpg',
+    sourceUrl: 'https://studio.blender.org/projects/singularity/',
+    licenseUrl: 'https://studio.blender.org/projects/singularity/pages/licensing/',
+    description: '2026-05-11 首发。以水彩笔触描绘宇宙中的冒险旅程。短片由 Blender Studio 出品。' },
+  { identifier: 'blender-wing-it-2023', title: 'Wing It! · 飞行奇遇', year: 2023,
+    video: 'https://video.blender.org/object-storage/web_videos/9178581e-4d24-4a67-adf2-a30eadfaf32f-1080.mp4',
+    thumb: 'https://video.blender.org/lazy-static/thumbnails/87971309-dcb1-4583-b4f5-f4521dad2fc8.jpg',
+    sourceUrl: 'https://studio.blender.org/projects/wing-it/',
+    licenseUrl: 'https://studio.blender.org/projects/wing-it/pages/licensing/',
+    description: '2023 年发行的卡通喜剧短片。制作素材的订阅与成片免费观看是不同服务。' },
+  { identifier: 'blender-charge-2022', title: 'Charge · 能源危机', year: 2022,
+    video: 'https://video.blender.org/object-storage/web_videos/70528f27-fd51-479f-8146-abb5a7a81fff-720.mp4',
+    thumb: 'https://video.blender.org/lazy-static/thumbnails/ffd458f8-adaf-4d95-8e09-8cbef33fd9b4.jpg',
+    sourceUrl: 'https://video.blender.org/w/04da454b-9893-4184-98f3-248d00625efe',
+    description: '2022 年发行的科幻短片：能源短缺的未来，一位老人闯入电池工厂，遭遇安保机器人。' }
+].map(d => ({ ...d, sourceLabel: '免费短片 · 官方直连',
+  description: d.description + ' (CC) Blender Foundation | studio.blender.org' }));
+
 function loadBlender() {
-  BLENDER.forEach(([identifier, title, year]) =>
-    addCard({ identifier, title, year, description: 'Blender 基金会出品的开源电影，CC 授权，可自由观看和分享。' }));
-  $('status').textContent = `共 ${BLENDER.length} 部`;
+  $('sourceNote').textContent = '新增《Singularity》（2026）、《Wing It!》（2023）、《Charge》（2022），使用 Blender 官方视频文件在本站播放。默认优先展示新作；较早片目仍使用 Archive 播放器。中文副标题为本站简介性译名。';
+  const kw = $('q').value.trim().toLowerCase();
+  const list = [...BLENDER_DIRECT, ...BLENDER.map(([identifier, title, year]) =>
+    ({ identifier, title, year, sourceLabel: 'Archive 播放', description: 'Blender 基金会出品的开放电影。具体许可见官方作品页。' }))]
+    .filter(d => `${d.title} ${d.year}`.toLowerCase().includes(kw))
+    .sort((a, b) => $('sort').value === 'year asc' ? a.year - b.year : b.year - a.year);
+  list.forEach(addCard);
+  $('status').textContent = list.length ? `共 ${list.length} 部短片` : '没有匹配的短片';
   $('more').hidden = true;
 }
 
-async function loadNasa(reset) {
+async function loadNasa(version) {
   $('status').textContent = '加载中…';
   $('more').hidden = true;
   const kw = $('q').value.trim() || 'space';
   const url = 'https://images-api.nasa.gov/search?' + new URLSearchParams({ q: kw, media_type: 'video', page });
   try {
-    const data = await (await fetch(url, { signal: AbortSignal.timeout(15000) })).json();
+    const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    if (version !== loadVersion) return;
     const items = data.collection.items;
     for (const it of items) {
       const m = it.data[0];
@@ -217,12 +341,18 @@ async function loadNasa(reset) {
     $('more').hidden = page * 100 >= total || !items.length;
     page++;
   } catch (e) {
+    if (version !== loadVersion) return;
     $('status').textContent = 'NASA 视频加载失败，请稍后重试。';
   }
 }
 
 function play(d) {
   current = d;
+  $('player').src = 'about:blank';
+  $('mp4').pause();
+  $('mp4').removeAttribute('src');
+  $('mp4').load();
+  $('playbackStatus').hidden = true;
   if (d.video) {
     $('player').style.display = 'none';
     $('mp4').style.display = 'block';
@@ -234,12 +364,27 @@ function play(d) {
   }
   $('title').textContent = `${d.title}${d.year ? ' (' + d.year + ')' : ''}`;
   $('desc').textContent = strip(d.description);
+  const a = externalLink('播放不了？点这里在新窗口打开来源页', d.sourceUrl || d.video || `https://archive.org/details/${encodeURIComponent(d.identifier)}`);
+  a.style.color = '#ff838a';
+  $('desc').prepend(a, document.createElement('br'));
+  if (d.licenseUrl) {
+    const license = externalLink('查看作品许可与署名要求', d.licenseUrl);
+    license.style.color = '#ff838a';
+    $('desc').append(document.createElement('br'), license);
+  }
   updateFavBtn();
   $('modal').classList.add('open');
   const h = store('history').filter(x => key(x) !== key(d));
   h.unshift(slim(d));
   save('history', h.slice(0, 100));
 }
+
+$('mp4').onerror = () => {
+  if (!$('mp4').getAttribute('src')) return;
+  $('playbackStatus').textContent = '视频加载失败。可打开下方来源页重试，或选择其他片源。';
+  $('playbackStatus').hidden = false;
+};
+$('mp4').onplaying = () => { $('playbackStatus').hidden = true; };
 
 function closeModal() {
   $('modal').classList.remove('open');
@@ -252,6 +397,7 @@ function closeModal() {
 let current = null;
 const key = d => d.identifier || d.video;
 const slim = d => ({ identifier: d.identifier, title: d.title, year: d.year, thumb: d.thumb, video: d.video,
+  sourceUrl: d.sourceUrl, licenseUrl: d.licenseUrl, sourceLabel: d.sourceLabel,
   description: strip(d.description).slice(0, 500) });
 function store(name) { try { return JSON.parse(localStorage[name] || '[]'); } catch { return []; } }
 function save(name, v) { localStorage[name] = JSON.stringify(v); }
